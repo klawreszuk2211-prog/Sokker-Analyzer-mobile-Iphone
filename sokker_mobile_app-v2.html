@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Sokker Mobile" />
+  <title>Sokker Mobile</title>
+  <style>
+    :root {
+      --bg: #020617;
+      --card: #0f172a;
+      --tile: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --good: #34d399;
+      --bad: #f87171;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      font-size: 14px;
+      line-height: 1.35;
+      min-height: 100%;
+    }
+    body {
+      padding: 4px 10px 18px 10px;
+    }
+    .wrap { max-width: 540px; margin: 0 auto; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 0 6px 0;
+    }
+    .brand { font-size: 15.5px; font-weight: 800; letter-spacing: -0.01em; }
+    .btn {
+      background: var(--accent-dark);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-sec {
+      background: var(--tile);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-sm { padding: 5px 9px; font-size: 11.5px; border-radius: 8px; }
+    .card {
+      background: var(--card);
+      border: 1px solid #1e293b;
+      border-radius: 13px;
+      padding: 9px 11px;
+      margin-bottom: 8px;
+    }
+    .title { font-size: 16.5px; font-weight: 700; margin-bottom: 1px; }
+    .sub { font-size: 11.5px; color: var(--muted); margin-bottom: 6px; }
+    select, input, textarea {
+      width: 100%;
+      background: var(--tile);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 13.5px;
+      font-family: inherit;
+    }
+    .select-wrap { margin-bottom: 7px; }
+    .tabs {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      padding-bottom: 3px;
+      margin-bottom: 8px;
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      flex: 1 0 auto;
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid #1e293b;
+      border-radius: 9px;
+      padding: 6px 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn.active {
+      background: var(--accent-dark);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .tile {
+      background: var(--tile);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 8px;
+    }
+    .lbl {
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .val { font-size: 13.5px; font-weight: 700; margin-top: 1px; }
+    .accent { color: var(--accent); }
+    .good { color: var(--good); }
+    .warn { color: var(--warn); }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 4px;
+      border-bottom: 1px solid #1e293b;
+      gap: 8px;
+    }
+    .row:last-child { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .b-up { background: rgba(16,185,129,0.18); color: var(--good); }
+    .b-dn { background: rgba(239,68,68,0.18); color: var(--bad); }
+    .b-nt { background: rgba(148,163,184,0.15); color: var(--muted); }
+    .b-ac { background: rgba(56,189,248,0.18); color: var(--accent); }
+    .modal {
+      display: none;
+      background: var(--card);
+      border: 1px solid var(--accent);
+      border-radius: 13px;
+      padding: 11px;
+      margin-bottom: 9px;
+    }
+    .modal.open { display: block; }
+    .hist-item {
+      border-bottom: 1px solid #1e293b;
+      padding: 7px 0;
+    }
+    .hist-item:last-child { border-bottom: none; }
+    .hist-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      gap: 6px;
+    }
+    .hist-edit {
+      display: none;
+      margin-top: 7px;
+      padding: 7px;
+      background: var(--tile);
+      border-radius: 9px;
+    }
+    .hist-edit.open { display: block; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 7px; }
+    table.sk-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    table.sk-table th {
+      text-align: left;
+      color: var(--muted);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 5px 4px;
+      border-bottom: 1px solid var(--border);
+    }
+    table.sk-table th.num, table.sk-table td.num {
+      text-align: right;
+    }
+    table.sk-table td {
+      padding: 6px 4px;
+      border-bottom: 1px solid #1e293b;
+      vertical-align: middle;
+    }
+    table.sk-table tr:last-child td { border-bottom: none; }
+    table.sk-table tr.selected-row {
+      background: rgba(56, 189, 248, 0.10);
+    }
+    .pill-mini {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 6px;
+      background: rgba(148,163,184,0.14);
+      color: var(--muted);
+      margin-left: 3px;
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">⚽ Sokker Mobile</div>
+    <div style="display:flex;gap:6px;">
+      <button class="btn btn-sec btn-sm" id="btnExportSaved" style="display:none;">Zapisz JSON</button>
+      <button class="btn btn-sm" id="btnToggleImport">📥 Import JSON</button>
+    </div>
+  </div>
+
+  <div class="modal" id="importModal">
+    <div class="title" style="font-size:15px;">Import składu (JSON)</div>
+    <div class="sub">Wybierz plik .json pobrany z Userscripts w Safari lub z komputera. Dane zapisują się lokalnie na telefonie.</div>
+    <input type="file" id="fileInput" accept=".json,application/json" style="margin-bottom:8px;" />
+    <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">Albo wklej skopiowany tekst JSON:</div>
+    <textarea id="pasteInput" rows="3" placeholder='{"exported_at":...}' style="margin-bottom:8px;"></textarea>
+    <div style="display:flex;gap:8px;">
+      <button class="btn" id="btnLoadPaste" style="flex:1;">Wczytaj wklejony JSON</button>
+      <button class="btn btn-sec" id="btnCloseImport">Zamknij</button>
+    </div>
+    <div id="importError" style="color:var(--bad);font-size:12px;margin-top:6px;"></div>
+  </div>
+
+  <div id="emptyState" class="card">
+    <div class="title" style="font-size:16px;">Brak wczytanego składu</div>
+    <div class="sub" style="margin-bottom:0;">
+      Kliknij <strong>Import JSON</strong> na górze i wybierz plik <code>sokker_mobile_29.json</code> z aplikacji Pliki (albo wklej JSON ze schowka). Działa lokalnie na telefonie.
+    </div>
+  </div>
+
+  <div id="appContent" style="display:none;">
+    <div class="select-wrap">
+      <select id="playerSelect"></select>
+    </div>
+
+    <div class="tabs" id="tabBar">
+      <button class="tab-btn active" data-tab="profile">1. Profil</button>
+      <button class="tab-btn" data-tab="forecast">2. Prognoza</button>
+      <button class="tab-btn" data-tab="skills">3. Skille</button>
+      <button class="tab-btn" data-tab="history">4. Historia</button>
+      <button class="tab-btn" data-tab="coach">5. Trener</button>
+    </div>
+
+    <div id="tabView"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const STORAGE_KEY = "sokker_mobile_standalone_v2";
+
+  const AGE_FACTOR = 1.094;
+  const SKILL_FACTOR = 1.094;
+  const BASE_TALENT = 3.0;
+  const NON_ADVANCED_MAIN_FACTOR = 0.25;
+  const SIDE_TRAINING_RATIO = 1.0 / 7.0;
+  const BASE_PACE_COST_LVL0_AGE16 = 2.40 / Math.pow(1.094, 7);
+
+  const SKILL_TEMPO = {
+    Kon: 0.543,
+    Sz: 0.543,
+    Str: 0.706,
+    Tech: 0.856,
+    Obr: 0.856,
+    Pod: 1.000,
+    Roz: 1.000,
+    Br: 1.000
+  };
+
+  const COACH_FACTOR = {
+    16: 1.00, 15: 0.94, 14: 0.88, 13: 0.82, 12: 0.76, 11: 0.70,
+    10: 0.64, 9: 0.58, 8: 0.52, 7: 0.46, 6: 0.40, 5: 0.34,
+    4: 0.28, 3: 0.22, 2: 0.16, 1: 0.12, 0: 0.10
+  };
+
+  const SKILL_LABELS = [
+    ["pace", "Szybkość", "Sz"],
+    ["stamina", "Kondycja", "Kon"],
+    ["technique", "Technika", "Tech"],
+    ["playmaking", "Rozgrywanie", "Roz"],
+    ["passing", "Podania", "Pod"],
+    ["defending", "Obrona", "Obr"],
+    ["striker", "Strzały", "Str"],
+    ["keeper", "Bramkarz", "Br"],
+    ["form", "Forma", "For"],
+    ["tacticalDiscipline", "Dyscyplina takt.", "Dys"],
+    ["teamwork", "Gra zespołowa", "Zesp"],
+    ["experience", "Doświadczenie", "Dośw"]
+  ];
+
+  const TRAINABLE_SKILLS = [
+    { code: "Sz", key: "pace", name: "Szybkość", formTag: "PACE" },
+    { code: "Kon", key: "stamina", name: "Kondycja", formTag: "STA" },
+    { code: "Tech", key: "technique", name: "Technika", formTag: "TECH" },
+    { code: "Roz", key: "playmaking", name: "Rozgrywanie", formTag: "MID" },
+    { code: "Pod", key: "passing", name: "Podania", formTag: "PASS" },
+    { code: "Obr", key: "defending", name: "Obrona", formTag: "DEF" },
+    { code: "Str", key: "striker", name: "Strzały", formTag: "ATT" },
+    { code: "Br", key: "keeper", name: "Bramkarz", formTag: "GK" }
+  ];
+
+  const MAIN_SKILL_NAMES = {
+    Sz: "Szybkość",
+    Kon: "Kondycja",
+    Tech: "Technika",
+    Roz: "Rozgrywanie",
+    Pod: "Podania",
+    Obr: "Obrona",
+    Str: "Strzały",
+    Br: "Bramkarz"
+  };
+
+  const SKILL_SHORT_TO_KEY = {
+    Sz: "pace",
+    Kon: "stamina",
+    Tech: "technique",
+    Roz: "playmaking",
+    Pod: "passing",
+    Obr: "defending",
+    Str: "striker",
+    Br: "keeper"
+  };
+
+  let state = {
+    data: null,
+    selectedPid: null,
+    activeTab: "profile",
+    plannedSkillByPid: {}
+  };
+
+  function makeRng(seed) {
+    let s = (seed >>> 0) || 42;
+    return function rand() {
+      s = (s + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function randNormal(rng) {
+    let u = 0, v = 0;
+    while (u === 0) u = rng();
+    while (v === 0) v = rng();
+    return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+  }
+
+  function getCoachSkillLevel(skill, coachSkills, fallbackLvl) {
+    if (coachSkills && coachSkills[skill] !== undefined && coachSkills[skill] !== null) {
+      return Number(coachSkills[skill]);
+    }
+    return Number(fallbackLvl ?? 16);
+  }
+
+  function coachMult(skill, coachSkills, fallbackLvl) {
+    const rawLvl = getCoachSkillLevel(skill, coachSkills, fallbackLvl);
+    if (Object.prototype.hasOwnProperty.call(COACH_FACTOR, rawLvl)) {
+      return COACH_FACTOR[rawLvl];
+    }
+    if (rawLvl > 16) return Number((1.0 + 0.06 * (rawLvl - 16)).toFixed(4));
+    return COACH_FACTOR[0];
+  }
+
+  function jumpCostScalar(level, age, skill, talent) {
+    const lvlMult = Math.pow(SKILL_FACTOR, Number(level || 0));
+    const ageMult = Math.pow(AGE_FACTOR, Number(age || 16) - 16.0);
+    const skillMult = SKILL_TEMPO.Sz / (SKILL_TEMPO[skill] || 0.543);
+    const talMult = Number(talent || BASE_TALENT) / BASE_TALENT;
+    return BASE_PACE_COST_LVL0_AGE16 * lvlMult * ageMult * skillMult * talMult;
+  }
+
+  function samplePriorArray(nParticles, rng) {
+    const arr = new Float64Array(nParticles);
+    for (let i = 0; i < nParticles; i++) {
+      if (rng() < 0.30) {
+        arr[i] = 3.0 + rng() * 0.5;
+      } else {
+        arr[i] = 3.5 + rng() * 3.0;
+      }
+    }
+    return arr;
+  }
+
+  function weightedQuantile(values, weights, q) {
+    const n = values.length;
+    const idx = Array.from({ length: n }, (_, i) => i);
+    idx.sort((a, b) => values[a] - values[b]);
+    let wSum = 0;
+    for (let i = 0; i < n; i++) wSum += weights[idx[i]];
+    if (wSum <= 0) return values[idx[Math.floor(n * q)]] || 4.0;
+    let cum = 0;
+    for (let i = 0; i < n; i++) {
+      const k = idx[i];
+      cum += weights[k] / wSum;
+      if (cum >= q) return values[k];
+    }
+    return values[idx[n - 1]];
+  }
+
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function normalizePayload(rawObj) {
+    if (!rawObj || typeof rawObj !== "object" || !Array.isArray(rawObj.players)) {
+      throw new Error("Nieprawidłowy plik JSON (brak listy zawodników).");
+    }
+    rawObj.players.forEach((p) => {
+      const tr = Array.isArray(p.trainings) ? p.trainings : [];
+      const map = new Map();
+      tr.forEach((t, idx) => {
+        const key = t.training_date || ("idx_" + idx);
+        map.set(key, t);
+      });
+      p.trainings = Array.from(map.values()).sort((a, b) =>
+        String(b.training_date || "").localeCompare(String(a.training_date || ""))
+      );
+    });
+    return rawObj;
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        data: state.data,
+        selectedPid: state.selectedPid,
+        plannedSkillByPid: state.plannedSkillByPid
+      }));
+    } catch (_) {}
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.data && Array.isArray(parsed.data.players)) {
+        state.data = parsed.data;
+        state.selectedPid = parsed.selectedPid;
+        state.plannedSkillByPid = (parsed.plannedSkillByPid && typeof parsed.plannedSkillByPid === "object")
+          ? parsed.plannedSkillByPid
+          : {};
+      }
+    } catch (_) {}
+  }
+
+  function getBio(p) {
+    const info = p.player_info || {};
+    const chars = info.characteristics || {};
+    const nameObj = info.name || {};
+    const fullName = nameObj.full || p.name || ("Zawodnik " + (p.sokker_id || ""));
+    const age = chars.age ?? p.age ?? "—";
+    const h = typeof chars.height === "number" ? Math.round(chars.height) + " cm" : "—";
+    const w = typeof chars.weight === "number" ? chars.weight.toFixed(1) + " kg" : "—";
+    let bmiVal = chars.bmi;
+    if (typeof bmiVal !== "number" && typeof chars.height === "number" && typeof chars.weight === "number") {
+      bmiVal = chars.weight / Math.pow(chars.height / 100, 2);
+    }
+    const bmi = typeof bmiVal === "number" ? bmiVal.toFixed(1) : "—";
+    const country = (info.country && info.country.name) || "—";
+    const form = (info.formation && info.formation.name) || "—";
+    const valObj = info.value || {};
+    const wageObj = info.wage || {};
+    const stats = info.stats || {};
+    const injury = info.injury || {};
+    const skills = info.skills || {};
+    const fmtNum = (n) => Number(n).toLocaleString("pl-PL");
+    const val = typeof valObj.value === "number" ? fmtNum(valObj.value) + " " + (valObj.currency || "zł") : "—";
+    const wage = typeof wageObj.value === "number" ? fmtNum(wageObj.value) + " " + (wageObj.currency || "zł") : "—";
+    const matches = stats.matches ?? 0;
+    const goals = stats.goals ?? 0;
+    const assists = stats.assists ?? 0;
+    const injDays = Number(injury.daysRemaining || 0);
+    const injLabel = injDays > 0 ? `Kontuzja ${injDays}d` : "Zdrowy";
+    const formVal = skills.form ?? "—";
+    const expVal = skills.experience ?? "—";
+    return { fullName, sokkerId: p.sokker_id, age, h, w, bmi, country, form, val, wage, matches, goals, assists, injLabel, formVal, expVal };
+  }
+
+  function getDefaultPlannedSkill(p) {
+    const pidKey = String(p.sokker_id);
+    if (state.plannedSkillByPid[pidKey] && MAIN_SKILL_NAMES[state.plannedSkillByPid[pidKey]]) {
+      return state.plannedSkillByPid[pidKey];
+    }
+    const trainings = Array.isArray(p.trainings) ? p.trainings : [];
+    const ordered = [...trainings].sort((a, b) =>
+      String(a.training_date || "").localeCompare(String(b.training_date || ""))
+    );
+    const nonKon = ordered.filter((t) => t.main_skill && t.main_skill !== "Kon" && MAIN_SKILL_NAMES[t.main_skill]);
+    if (nonKon.length) return nonKon[nonKon.length - 1].main_skill;
+    const anyValid = ordered.filter((t) => t.main_skill && MAIN_SKILL_NAMES[t.main_skill]);
+    if (anyValid.length) return anyValid[anyValid.length - 1].main_skill;
+    return "Sz";
+  }
+
+  /**
+   * Estymacja ogólnego talentu zawodnika na podstawie całej historii treningów (z uwzględnieniem
+   * konkretnego skilla trenera dla każdego historycznego treningu oraz skoków głównych/pobocznych).
+   */
+  function estimateTalentParticles(p, coachSkills, rng) {
+    const N = 3500;
+    const trainings = Array.isArray(p.trainings) ? p.trainings : [];
+    const info = p.player_info || {};
+    const skills = info.skills || {};
+    const ordered = [...trainings].sort((a, b) =>
+      String(a.training_date || "").localeCompare(String(b.training_date || ""))
+    );
+
+    // Wybierz główną oś treningową (najczęstszy nie-kondycyjny skill, lub ostatni trenowany)
+    const counts = {};
+    for (const t of ordered) {
+      if (!t.main_skill || !MAIN_SKILL_NAMES[t.main_skill]) continue;
+      if (t.main_skill === "Kon") continue;
+      counts[t.main_skill] = (counts[t.main_skill] || 0) + 1;
+    }
+    let anchorSkill = "Sz";
+    let bestCnt = -1;
+    for (const [sk, cnt] of Object.entries(counts)) {
+      if (cnt > bestCnt) {
+        bestCnt = cnt;
+        anchorSkill = sk;
+      }
+    }
+
+    const anchorHistory = ordered.filter((t) => {
+      if (t.main_skill !== anchorSkill) return false;
+      const rawType = String(t.raw_type || "").trim().toLowerCase();
+      const efeV = Number(t.efe || 0);
+      if (rawType === "general" && efeV <= 0 && !t.jumped) return false;
+      return true;
+    });
+
+    let talents = samplePriorArray(N, rng);
+    let weights = new Float64Array(N).fill(1.0 / N);
+
+    if (anchorHistory.length > 0) {
+      const first = anchorHistory[0];
+      const startLvl = Number(first.start_level ?? 0);
+      const startAge = Number(first.age ?? 17);
+      let curLvl = new Int32Array(N).fill(startLvl);
+      let prog = new Float64Array(N);
+
+      for (let i = 0; i < N; i++) {
+        prog[i] = rng() * jumpCostScalar(startLvl, startAge, anchorSkill, talents[i]);
+      }
+
+      for (const tr of anchorHistory) {
+        const age = Number(tr.age ?? startAge);
+        const trStartLvl = Number(tr.start_level ?? startLvl);
+        const sortedLvl = [...curLvl].sort((a, b) => a - b);
+        const medLvl = sortedLvl[Math.floor(N / 2)];
+        if (trStartLvl > medLvl) {
+          for (let i = 0; i < N; i++) {
+            if (curLvl[i] < trStartLvl) curLvl[i] = trStartLvl;
+            prog[i] = 0;
+          }
+        }
+
+        const cMult = coachMult(anchorSkill, coachSkills, tr.coach_skill_level ?? 16);
+        const rawEfe = tr.efe !== undefined && tr.efe !== null ? Number(tr.efe) : 0.96;
+        const effectiveEfe = rawEfe > 0 ? rawEfe : (tr.jumped ? 0.96 : 0);
+        const isPlaceholder = Math.abs(effectiveEfe - 0.96) < 1e-6 && !tr.efe_verified;
+        const advMult = tr.is_advanced ? 1.0 : NON_ADVANCED_MAIN_FACTOR;
+        const isGen = Boolean(tr.is_partial_general) || String(tr.raw_type || "").toLowerCase() === "general";
+        const genMult = isGen ? SIDE_TRAINING_RATIO : 1.0;
+
+        const jumped = Boolean(tr.jumped);
+        const expectedAfter = jumped ? Number(tr.new_level ?? (trStartLvl + 1)) : trStartLvl;
+
+        let wSum = 0;
+        for (let i = 0; i < N; i++) {
+          const efeStep = isPlaceholder ? effectiveEfe * (0.85 + rng() * 0.20) : effectiveEfe;
+          const gain = efeStep * cMult * advMult * genMult;
+          prog[i] += gain;
+          const cost = jumpCostScalar(curLvl[i], age, anchorSkill, talents[i]);
+          const didJump = prog[i] >= cost;
+          if (didJump) {
+            prog[i] -= cost;
+            curLvl[i] += 1;
+          }
+          const match = (didJump === jumped) && (curLvl[i] === expectedAfter);
+          const penalty = isPlaceholder ? 0.35 : 0.15;
+          weights[i] *= match ? 1.0 : penalty;
+          wSum += weights[i];
+        }
+
+        if (wSum > 0) {
+          for (let i = 0; i < N; i++) weights[i] /= wSum;
+        } else {
+          weights.fill(1.0 / N);
+        }
+
+        let essInv = 0;
+        for (let i = 0; i < N; i++) essInv += weights[i] * weights[i];
+        const ess = essInv > 0 ? 1.0 / essInv : N;
+        if (ess < 0.5 * N) {
+          const cdf = new Float64Array(N);
+          cdf[0] = weights[0];
+          for (let i = 1; i < N; i++) cdf[i] = cdf[i - 1] + weights[i];
+          cdf[N - 1] = 1.0;
+
+          const nextTal = new Float64Array(N);
+          const nextProg = new Float64Array(N);
+          const nextLvl = new Int32Array(N);
+          for (let i = 0; i < N; i++) {
+            const u = rng();
+            let lo = 0, hi = N - 1;
+            while (lo < hi) {
+              const mid = (lo + hi) >> 1;
+              if (cdf[mid] < u) lo = mid + 1;
+              else hi = mid;
+            }
+            nextTal[i] = talents[lo];
+            nextProg[i] = prog[lo];
+            nextLvl[i] = curLvl[lo];
+          }
+          talents = nextTal;
+          prog = nextProg;
+          curLvl = nextLvl;
+          weights.fill(1.0 / N);
+        }
+      }
+    }
+
+    let meanT = 0;
+    for (let i = 0; i < N; i++) meanT += talents[i] * weights[i];
+    const p05 = weightedQuantile(talents, weights, 0.05);
+    const p95 = weightedQuantile(talents, weights, 0.95);
+
+    return {
+      N,
+      talents,
+      weights,
+      meanT,
+      p05,
+      p95,
+      anchorSkill,
+      anchorCount: anchorHistory.length,
+      ordered,
+      skills,
+      info
+    };
+  }
+
+  /**
+   * Symuluje sublevel (cząstki postępu) i prognozę dla KONKRETNEGO skilla (targetSkill),
+   * uwzględniając wszystkie historyczne treningi tego skilla (jako głównego i jako pobocznego!),
+   * aktualny poziom w player_info.skills oraz poziom trenera dla tego konkretnego skilla.
+   */
+  function simulateSkillTrajectory(p, targetSkill, coach, talentModel, weeksAhead) {
+    const coachSkills = (coach && coach.skills) || {};
+    const { N, talents, weights, ordered, skills, info } = talentModel;
+    const rng = makeRng((Number(p.sokker_id) || 42) + targetSkill.charCodeAt(0) * 131);
+
+    const engKey = SKILL_SHORT_TO_KEY[targetSkill] || "pace";
+    const currentLevel = Number(skills[engKey] ?? 0);
+    const projAge = Number((info.characteristics && info.characteristics.age) ?? p.age ?? 17);
+    const coachLvl = getCoachSkillLevel(targetSkill, coachSkills, 16);
+    const cMult = coachMult(targetSkill, coachSkills, 16);
+
+    // Zrekonstruuj sublevel dla targetSkill na podstawie całej historii (treningi główne + skoki poboczne)
+    let weeksSinceJump = 0;
+    let jumpsObserved = 0;
+    let sideJumpsObserved = 0;
+    let totalEfeMain = 0;
+    let mainSessionsCount = 0;
+
+    // Znajdź poziom startowy tego skilla na początku historii
+    let initLvl = currentLevel;
+    for (const tr of ordered) {
+      if (tr.main_skill === targetSkill && tr.start_level !== undefined && tr.start_level !== null) {
+        initLvl = Number(tr.start_level);
+        break;
+      }
+      if (tr.skills_snapshot && tr.skills_snapshot[engKey] !== undefined) {
+        const snapVal = Number(tr.skills_snapshot[engKey]);
+        const delta = (tr.skills_change_raw && Number(tr.skills_change_raw[engKey])) || 0;
+        initLvl = Math.max(0, snapVal - delta);
+        break;
+      }
+    }
+
+    let simLvl = new Int32Array(N).fill(initLvl);
+    let simProg = new Float64Array(N);
+    for (let i = 0; i < N; i++) {
+      simProg[i] = rng() * jumpCostScalar(initLvl, projAge, targetSkill, talents[i]) * 0.65;
+    }
+
+    for (const tr of ordered) {
+      const trAge = Number(tr.age ?? projAge);
+      const rawEfe = tr.efe !== undefined && tr.efe !== null ? Number(tr.efe) : 0.96;
+      const isMain = tr.main_skill === targetSkill;
+      const sideJumpDelta = (tr.side_jumps && typeof tr.side_jumps === "object" && tr.side_jumps[targetSkill])
+        ? Number(tr.side_jumps[targetSkill])
+        : 0;
+
+      if (isMain) {
+        const rawType = String(tr.raw_type || "").trim().toLowerCase();
+        if (rawType === "general" && rawEfe <= 0 && !tr.jumped) continue;
+
+        mainSessionsCount += 1;
+        weeksSinceJump += 1;
+        totalEfeMain += rawEfe;
+
+        const trStart = Number(tr.start_level ?? initLvl);
+        const jumped = Boolean(tr.jumped);
+        const expectedAfter = jumped ? Number(tr.new_level ?? (trStart + 1)) : trStart;
+        const stepCMult = coachMult(targetSkill, coachSkills, tr.coach_skill_level ?? coachLvl);
+        const advMult = tr.is_advanced ? 1.0 : NON_ADVANCED_MAIN_FACTOR;
+        const isGen = Boolean(tr.is_partial_general) || rawType === "general";
+        const genMult = isGen ? SIDE_TRAINING_RATIO : 1.0;
+
+        for (let i = 0; i < N; i++) {
+          if (simLvl[i] !== trStart) {
+            simLvl[i] = trStart;
+            simProg[i] = rng() * jumpCostScalar(trStart, trAge, targetSkill, talents[i]) * 0.5;
+          }
+          const gain = (rawEfe > 0 ? rawEfe : 0.96) * stepCMult * advMult * genMult;
+          simProg[i] += gain;
+          const cost = jumpCostScalar(simLvl[i], trAge, targetSkill, talents[i]);
+          if (jumped) {
+            jumpsObserved += 1 / N;
+            simLvl[i] = expectedAfter;
+            simProg[i] = Math.max(0, simProg[i] - cost);
+          } else {
+            if (simProg[i] >= cost) {
+              simProg[i] = cost * 0.94;
+            }
+          }
+        }
+        if (jumped) {
+          weeksSinceJump = 0;
+        }
+      } else {
+        // Trening innego skilla -> mały przyrost poboczny (~1/7) lub zaobserwowany skok poboczny
+        const sideGain = (rawEfe > 0 ? rawEfe : 0.90) * cMult * SIDE_TRAINING_RATIO * 0.55;
+        for (let i = 0; i < N; i++) {
+          simProg[i] += sideGain;
+          const cost = jumpCostScalar(simLvl[i], trAge, targetSkill, talents[i]);
+          if (sideJumpDelta > 0) {
+            simLvl[i] += sideJumpDelta;
+            simProg[i] = Math.max(0, simProg[i] - cost);
+          } else if (simProg[i] >= cost) {
+            simProg[i] = cost * 0.92;
+          }
+        }
+        if (sideJumpDelta > 0) {
+          sideJumpsObserved += sideJumpDelta;
+        }
+      }
+    }
+
+    // Wyrównaj aktualny poziom cząstek do bieżącego poziomu skilla z karty zawodnika
+    for (let i = 0; i < N; i++) {
+      if (simLvl[i] !== currentLevel) {
+        simLvl[i] = currentLevel;
+        simProg[i] = Math.min(
+          simProg[i],
+          jumpCostScalar(currentLevel, projAge, targetSkill, talents[i]) * 0.85
+        );
+      }
+    }
+
+    // Data bazowa z ostatniego treningu
+    let baseDate = new Date();
+    if (ordered.length && ordered[ordered.length - 1].training_date) {
+      const parsedD = new Date(String(ordered[ordered.length - 1].training_date) + "T12:00:00");
+      if (!Number.isNaN(parsedD.getTime())) baseDate = parsedD;
+    }
+
+    // 1) Prognoza, gdy TEN skill jest ustawiony jako TRENING GŁÓWNY (np. 96% efektywności)
+    const mainProg = Float64Array.from(simProg);
+    const mainLvl = Int32Array.from(simLvl);
+    const forecast = [];
+    const nextStepMainGain = 0.96 * cMult;
+
+    for (let w = 1; w <= weeksAhead; w++) {
+      const d = new Date(baseDate.getTime() + w * 7 * 86400000);
+      const dStr = d.toISOString().slice(0, 10);
+      let pThisWeek = 0;
+      let pCum = 0;
+      let sumLvl = 0;
+
+      for (let i = 0; i < N; i++) {
+        const noise = Math.max(0.88, Math.min(1.12, 1.0 + 0.035 * randNormal(rng)));
+        mainProg[i] += nextStepMainGain * noise;
+        const cost = jumpCostScalar(mainLvl[i], projAge, targetSkill, talents[i]);
+        if (mainProg[i] >= cost) {
+          mainProg[i] -= cost;
+          mainLvl[i] += 1;
+          pThisWeek += weights[i];
+        }
+        if (mainLvl[i] > currentLevel) pCum += weights[i];
+        sumLvl += mainLvl[i] * weights[i];
+      }
+
+      forecast.push({
+        week: "+" + w + " tydz.",
+        date: dStr,
+        probPct: Math.round(pCum * 100),
+        thisWeekPct: Math.round(pThisWeek * 100),
+        estLevel: sumLvl.toFixed(2)
+      });
+    }
+
+    // 2) Szansa na skok POBOCZNY w tym skillu w kolejnym tygodniu (gdy trenowany jest inny skill)
+    let pSideNextWeek = 0;
+    const nextStepSideGain = 0.96 * cMult * SIDE_TRAINING_RATIO;
+    for (let i = 0; i < N; i++) {
+      const cost = jumpCostScalar(currentLevel, projAge, targetSkill, talents[i]);
+      if (simProg[i] + nextStepSideGain >= cost) {
+        pSideNextWeek += weights[i];
+      }
+    }
+
+    // Średnie wypełnienie sublevelu (0-100%)
+    let avgFill = 0;
+    for (let i = 0; i < N; i++) {
+      const cost = jumpCostScalar(currentLevel, projAge, targetSkill, talents[i]);
+      avgFill += Math.min(0.99, simProg[i] / cost) * weights[i];
+    }
+
+    // Szacowany czas pełnego skoku (tyg.) w tym konkretnym skillu przy tym trenerze
+    const weeksPerJump = (jumpCostScalar(currentLevel, projAge, targetSkill, talentModel.meanT) / Math.max(0.10, nextStepMainGain));
+
+    return {
+      skillCode: targetSkill,
+      skillName: MAIN_SKILL_NAMES[targetSkill] || targetSkill,
+      currentLevel,
+      coachLvl,
+      coachMultPct: Math.round(cMult * 100),
+      sublevelPct: Math.round(avgFill * 100),
+      nextMainJumpPct: forecast.length ? forecast[0].thisWeekPct : 0,
+      nextSideJumpPct: Math.round(pSideNextWeek * 100),
+      weeksPerJump: weeksPerJump.toFixed(1),
+      weeksSinceJump,
+      jumpsObserved: Math.round(jumpsObserved),
+      sideJumpsObserved,
+      mainSessionsCount,
+      avgEfePct: mainSessionsCount ? Math.round((totalEfeMain / mainSessionsCount) * 100) : 96,
+      forecast
+    };
+  }
+
+  function analyzeAllSkills(p, coach, plannedSkill) {
+    const coachSkills = (coach && coach.skills) || {};
+    const rng = makeRng(Number(p.sokker_id) || 42);
+    const talentModel = estimateTalentParticles(p, coachSkills, rng);
+
+    const perSkill = {};
+    for (const item of TRAINABLE_SKILLS) {
+      perSkill[item.code] = simulateSkillTrajectory(p, item.code, coach, talentModel, 8);
+    }
+
+    const activeForecast = perSkill[plannedSkill] || perSkill.Sz;
+
+    // Policz łączną liczbę treningów i skoków pobocznych w całej historii zawodnika
+    const allTrainings = Array.isArray(p.trainings) ? p.trainings : [];
+    let totalSideJumps = 0;
+    for (const t of allTrainings) {
+      if (t.side_jumps && typeof t.side_jumps === "object") {
+        totalSideJumps += Object.keys(t.side_jumps).length;
+      }
+    }
+
+    return {
+      talentAvg: talentModel.meanT.toFixed(2),
+      p05: talentModel.p05.toFixed(1),
+      p95: talentModel.p95.toFixed(1),
+      anchorSkill: talentModel.anchorSkill,
+      anchorSkillName: MAIN_SKILL_NAMES[talentModel.anchorSkill] || talentModel.anchorSkill,
+      totalTrainings: allTrainings.length,
+      totalSideJumps,
+      plannedSkill: activeForecast.skillCode,
+      active: activeForecast,
+      perSkill
+    };
+  }
+
+  function render() {
+    const emptyEl = document.getElementById("emptyState");
+    const appEl = document.getElementById("appContent");
+    const exportBtn = document.getElementById("btnExportSaved");
+
+    if (!state.data || !Array.isArray(state.data.players) || state.data.players.length === 0) {
+      emptyEl.style.display = "block";
+      appEl.style.display = "none";
+      exportBtn.style.display = "none";
+      return;
+    }
+
+    emptyEl.style.display = "none";
+    appEl.style.display = "block";
+    exportBtn.style.display = "inline-block";
+
+    const players = state.data.players;
+    if (!players.some((p) => String(p.sokker_id) === String(state.selectedPid))) {
+      state.selectedPid = players[0].sokker_id;
+    }
+
+    const sel = document.getElementById("playerSelect");
+    sel.innerHTML = players.map((p) => {
+      const b = getBio(p);
+      const selected = String(p.sokker_id) === String(state.selectedPid) ? "selected" : "";
+      return `<option value="${esc(p.sokker_id)}" ${selected}>${esc(b.fullName)} (${esc(b.age)}l • ${esc(b.form)})</option>`;
+    }).join("");
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.tab === state.activeTab);
+    });
+
+    const player = players.find((p) => String(p.sokker_id) === String(state.selectedPid)) || players[0];
+    const bio = getBio(player);
+    const plannedSkill = getDefaultPlannedSkill(player);
+    const analysis = analyzeAllSkills(player, state.data.coach, plannedSkill);
+    const act = analysis.active;
+    const view = document.getElementById("tabView");
+
+    const skillDropdownHtml = `
+      <div style="margin-bottom:8px;">
+        <div class="lbl" style="margin-bottom:4px;">Planowany trening główny (następny tydzień)</div>
+        <select id="plannedSkillSelect">
+          ${TRAINABLE_SKILLS.map((s) => {
+            const st = analysis.perSkill[s.code];
+            const selected = s.code === plannedSkill ? "selected" : "";
+            return `<option value="${s.code}" ${selected}>${esc(s.name)} (${s.code} / ${s.formTag}) — poz. ${st.currentLevel} • trener ${st.coachLvl}</option>`;
+          }).join("")}
+        </select>
+      </div>
+    `;
+
+    if (state.activeTab === "profile") {
+      const probCls = act.nextMainJumpPct >= 50 ? "good" : "accent";
+      view.innerHTML = `
+        <div class="card">
+          <div class="title">${esc(bio.fullName)}</div>
+          <div class="sub">${esc(bio.form)} • ${esc(bio.country)} • ID: ${esc(bio.sokkerId)} • ${esc(bio.injLabel)}</div>
+          <div class="grid">
+            <div class="tile"><div class="lbl">Wiek</div><div class="val">${esc(bio.age)} lat</div></div>
+            <div class="tile"><div class="lbl">Wzrost / Waga</div><div class="val">${esc(bio.h)} / ${esc(bio.w)}</div></div>
+            <div class="tile"><div class="lbl">BMI</div><div class="val">${esc(bio.bmi)}</div></div>
+            <div class="tile"><div class="lbl">Wartość / Pensja</div><div class="val" style="font-size:12px;">${esc(bio.val)}<br><span style="color:var(--muted);font-weight:400;">${esc(bio.wage)}</span></div></div>
+            <div class="tile"><div class="lbl">Mecze / Gole / Asysty</div><div class="val">${esc(bio.matches)} / ${esc(bio.goals)} / ${esc(bio.assists)}</div></div>
+            <div class="tile"><div class="lbl">Forma / Dośw.</div><div class="val">${esc(bio.formVal)} / ${esc(bio.expVal)}</div></div>
+          </div>
+        </div>
+        <div class="card">
+          ${skillDropdownHtml}
+          <div class="grid">
+            <div class="tile"><div class="lbl">Talent (baza: ${esc(analysis.anchorSkillName)})</div><div class="val accent">${analysis.talentAvg} tyg./skok</div></div>
+            <div class="tile"><div class="lbl">Zakres 90% talentu</div><div class="val">${analysis.p05} – ${analysis.p95} tyg.</div></div>
+            <div class="tile"><div class="lbl">Skok główny (${act.skillCode})</div><div class="val ${probCls}">${act.nextMainJumpPct}% <span style="font-size:11px;color:var(--muted);font-weight:400;">(pob.: ${act.nextSideJumpPct}%)</span></div></div>
+            <div class="tile"><div class="lbl">Tempo ${act.skillCode} (trener ${act.coachLvl})</div><div class="val">~${act.weeksPerJump} tyg./skok</div></div>
+            <div class="tile"><div class="lbl">Sublevel ${act.skillCode} (szac.)</div><div class="val">${act.sublevelPct}%</div></div>
+            <div class="tile"><div class="lbl">Treningi / Skoki pob.</div><div class="val">${analysis.totalTrainings} / ${analysis.totalSideJumps}</div></div>
+          </div>
+        </div>
+      `;
+    } else if (state.activeTab === "forecast") {
+      const skillRows = TRAINABLE_SKILLS.map((s) => {
+        const st = analysis.perSkill[s.code];
+        const isSel = s.code === plannedSkill;
+        const mainCls = st.nextMainJumpPct >= 50 ? "b-up" : (st.nextMainJumpPct >= 25 ? "b-ac" : "b-nt");
+        const sideCls = st.nextSideJumpPct >= 15 ? "b-up" : "b-nt";
+        return `
+          <tr class="${isSel ? "selected-row" : ""}" data-pick-skill="${s.code}" style="cursor:pointer;">
+            <td>
+              <strong>${esc(s.name)}</strong> <span class="pill-mini">${s.code}</span>
+              <div style="font-size:10.5px;color:var(--muted);">Trener: ${st.coachLvl} (${st.coachMultPct}%) • ~${st.weeksPerJump} tyg.</div>
+            </td>
+            <td class="num"><strong>${st.currentLevel}</strong><div style="font-size:10px;color:var(--muted);">~${st.sublevelPct}%</div></td>
+            <td class="num"><span class="badge ${mainCls}">${st.nextMainJumpPct}%</span></td>
+            <td class="num"><span class="badge ${sideCls}">${st.nextSideJumpPct}%</span></td>
+          </tr>
+        `;
+      }).join("");
+
+      const weekRows = act.forecast.map((r) => {
+        const bCls = r.probPct >= 60 ? "b-up" : (r.probPct >= 30 ? "b-ac" : "b-nt");
+        return `
+          <div class="row">
+            <div>
+              <strong>${esc(r.week)}</strong> <span style="color:var(--muted);font-size:12px;">(${esc(r.date)})</span>
+              <div style="font-size:11px;color:var(--muted);">Skok w tym tyg.: ${r.thisWeekPct}%</div>
+            </div>
+            <div style="text-align:right;">
+              <div>Poziom ~<strong>${r.estLevel}</strong></div>
+              <div>Łącznie: <span class="badge ${bCls}">${r.probPct}%</span></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      view.innerHTML = `
+        <div class="card">
+          ${skillDropdownHtml}
+          <div class="sub" style="margin-bottom:0;">
+            Trener <strong>${esc(act.skillName)}</strong>: poziom <strong>${act.coachLvl}</strong> (${act.coachMultPct}%) • Szac. tempo: <strong>${act.weeksPerJump} tyg./skok</strong> • Talent: ${analysis.talentAvg} tyg.
+          </div>
+        </div>
+
+        <div class="card" style="padding:7px 9px;">
+          <div class="sub" style="margin-bottom:4px;">Szansa na skok w kolejnym treningu (stuknij skill, aby przełączyć prognozę):</div>
+          <table class="sk-table">
+            <thead>
+              <tr>
+                <th>Skill</th>
+                <th class="num">Poz.</th>
+                <th class="num">Główny</th>
+                <th class="num">Poboczny</th>
+              </tr>
+            </thead>
+            <tbody>${skillRows}</tbody>
+          </table>
+        </div>
+
+        <div class="card" style="padding:7px 11px;">
+          <div class="title" style="font-size:14.5px;margin-bottom:2px;">Kolejne treningi: ${esc(act.skillName)} (${act.skillCode})</div>
+          <div class="sub">Aktualny poziom: ${act.currentLevel} • Skoki poboczne w historii (${act.skillCode}): ${act.sideJumpsObserved}</div>
+          ${weekRows}
+        </div>
+      `;
+    } else if (state.activeTab === "skills") {
+      const skills = (player.player_info && player.player_info.skills) || {};
+      const changes = (player.player_info && player.player_info.skillsChange) || {};
+      const rows = SKILL_LABELS.map(([key, name, shortCode]) => {
+        const val = skills[key] ?? "—";
+        const ch = Number(changes[key] || 0);
+        const badge = ch > 0
+          ? `<span class="badge b-up">+${ch}</span>`
+          : ch < 0
+            ? `<span class="badge b-dn">${ch}</span>`
+            : `<span class="badge b-nt">0</span>`;
+        const sim = analysis.perSkill[shortCode];
+        const extra = sim
+          ? `<span style="font-size:11px;color:var(--muted);margin-right:6px;">gł. ${sim.nextMainJumpPct}% / pob. ${sim.nextSideJumpPct}%</span>`
+          : "";
+        return `
+          <div class="row">
+            <span>${esc(name)} <span style="color:var(--muted);font-size:11px;">(${esc(shortCode)})</span></span>
+            <span>${extra}<strong>${esc(val)}</strong> ${badge}</span>
+          </div>
+        `;
+      }).join("");
+      view.innerHTML = `<div class="card" style="padding:6px 12px;">${rows}</div>`;
+    } else if (state.activeTab === "history") {
+      const trainings = player.trainings || [];
+      if (!trainings.length) {
+        view.innerHTML = `<div class="card"><div class="sub" style="margin:0;">Brak zapisanych treningów dla tego zawodnika.</div></div>`;
+        return;
+      }
+      const items = trainings.slice(0, 30).map((t, idx) => {
+        const efePct = Math.round(Number(t.efe || 0) * 100);
+        const sj = t.side_jumps || {};
+        const sjList = Object.entries(sj).map(([k, v]) => `+${v} ${k}`).join(", ");
+        const skillOptions = Object.keys(MAIN_SKILL_NAMES).map((k) =>
+          `<option value="${k}" ${t.main_skill === k ? "selected" : ""}>${k} (${MAIN_SKILL_NAMES[k]})</option>`
+        ).join("");
+        return `
+          <div class="hist-item">
+            <div class="hist-head" data-toggle-hist="${idx}">
+              <div>
+                <strong>${esc(t.training_date || "—")}</strong> • ${esc(t.main_skill || "—")} (${esc(t.start_level)}→${esc(t.new_level)}) • ${efePct}%
+                ${sjList ? `<div style="font-size:11px;color:var(--accent);">Poboczne: ${esc(sjList)}</div>` : ""}
+              </div>
+              <div>${t.jumped ? '<span class="badge b-up">SKOK</span>' : '<span class="badge b-nt">edytuj</span>'}</div>
+            </div>
+            <div class="hist-edit" id="hist-edit-${idx}">
+              <div class="row-2">
+                <div>
+                  <div class="lbl" style="margin-bottom:3px;">Trening</div>
+                  <select id="ed-sk-${idx}">${skillOptions}</select>
+                </div>
+                <div>
+                  <div class="lbl" style="margin-bottom:3px;">Efektywność (%)</div>
+                  <input type="number" id="ed-ef-${idx}" min="0" max="100" value="${efePct}" />
+                </div>
+              </div>
+              <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;">
+                <input type="checkbox" id="ed-jp-${idx}" ${t.jumped ? "checked" : ""} style="width:auto;" />
+                Skok głównego skilla
+              </label>
+              <button class="btn btn-sm" data-save-hist="${idx}">Zapisz zmianę</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+      view.innerHTML = `
+        <div class="sub">Wpisów: ${trainings.length} (stuknij wpis, aby edytować)</div>
+        <div class="card" style="padding:4px 12px;">${items}</div>
+      `;
+    } else if (state.activeTab === "coach") {
+      const coach = state.data.coach;
+      if (!coach) {
+        view.innerHTML = `<div class="card"><div class="sub" style="margin:0;">Brak danych o trenerze głównym w pliku JSON.</div></div>`;
+        return;
+      }
+      const cSkills = coach.skills || {};
+      const rows = Object.entries(MAIN_SKILL_NAMES).map(([code, name]) => {
+        const lvl = cSkills[code];
+        const multPct = lvl !== undefined && lvl !== null ? Math.round(coachMult(code, cSkills, 16) * 100) + "%" : "—";
+        return `
+          <div class="row">
+            <span>${esc(name)} <span style="color:var(--muted);font-size:11px;">(${code})</span></span>
+            <span><span style="color:var(--muted);font-size:11px;margin-right:6px;">efekt. ${multPct}</span><strong>${esc(lvl ?? "—")}</strong></span>
+          </div>
+        `;
+      }).join("");
+      view.innerHTML = `
+        <div class="card">
+          <div class="title" style="font-size:16px;">${esc(coach.trainer_name || "Trener główny")}</div>
+          <div class="sub" style="margin-bottom:0;">ID trenera: ${esc(coach.trainer_id || "—")}</div>
+        </div>
+        <div class="card" style="padding:6px 12px;">${rows}</div>
+      `;
+    }
+  }
+
+  function handleJsonText(text) {
+    const errEl = document.getElementById("importError");
+    errEl.textContent = "";
+    try {
+      const parsed = normalizePayload(JSON.parse(text));
+      state.data = parsed;
+      state.selectedPid = parsed.players[0] ? parsed.players[0].sokker_id : null;
+      saveState();
+      document.getElementById("importModal").classList.remove("open");
+      render();
+    } catch (e) {
+      errEl.textContent = "Błąd: " + (e && e.message ? e.message : String(e));
+    }
+  }
+
+  document.getElementById("btnToggleImport").addEventListener("click", () => {
+    document.getElementById("importModal").classList.toggle("open");
+  });
+
+  document.getElementById("btnCloseImport").addEventListener("click", () => {
+    document.getElementById("importModal").classList.remove("open");
+  });
+
+  document.getElementById("fileInput").addEventListener("change", (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => handleJsonText(String(reader.result || ""));
+    reader.readAsText(file, "utf-8");
+  });
+
+  document.getElementById("btnLoadPaste").addEventListener("click", () => {
+    const txt = document.getElementById("pasteInput").value.trim();
+    if (txt) handleJsonText(txt);
+  });
+
+  document.getElementById("btnExportSaved").addEventListener("click", () => {
+    if (!state.data) return;
+    const blob = new Blob([JSON.stringify(state.data)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "sokker_mobile_edited.json";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 3000);
+  });
+
+  document.getElementById("playerSelect").addEventListener("change", (ev) => {
+    state.selectedPid = ev.target.value;
+    saveState();
+    render();
+  });
+
+  document.getElementById("tabBar").addEventListener("click", (ev) => {
+    const btn = ev.target.closest(".tab-btn");
+    if (!btn) return;
+    state.activeTab = btn.dataset.tab;
+    render();
+  });
+
+  document.getElementById("tabView").addEventListener("change", (ev) => {
+    if (ev.target && ev.target.id === "plannedSkillSelect") {
+      const pidKey = String(state.selectedPid);
+      state.plannedSkillByPid[pidKey] = ev.target.value;
+      saveState();
+      render();
+    }
+  });
+
+  document.getElementById("tabView").addEventListener("click", (ev) => {
+    const pickRow = ev.target.closest("[data-pick-skill]");
+    if (pickRow) {
+      const sk = pickRow.getAttribute("data-pick-skill");
+      if (sk && MAIN_SKILL_NAMES[sk]) {
+        state.plannedSkillByPid[String(state.selectedPid)] = sk;
+        saveState();
+        render();
+      }
+      return;
+    }
+    const toggleHead = ev.target.closest("[data-toggle-hist]");
+    if (toggleHead) {
+      const idx = toggleHead.getAttribute("data-toggle-hist");
+      const box = document.getElementById("hist-edit-" + idx);
+      if (box) box.classList.toggle("open");
+      return;
+    }
+    const saveBtn = ev.target.closest("[data-save-hist]");
+    if (saveBtn && state.data) {
+      const idx = Number(saveBtn.getAttribute("data-save-hist"));
+      const player = state.data.players.find((p) => String(p.sokker_id) === String(state.selectedPid));
+      if (!player || !player.trainings || !player.trainings[idx]) return;
+      const tr = player.trainings[idx];
+      const newSk = document.getElementById("ed-sk-" + idx).value;
+      const newEf = Number(document.getElementById("ed-ef-" + idx).value || 0);
+      const newJp = document.getElementById("ed-jp-" + idx).checked;
+      tr.main_skill = newSk;
+      tr.efe = Number((newEf / 100).toFixed(4));
+      tr.raw_intensity = newEf;
+      tr.jumped = newJp;
+      if (newJp && tr.new_level === tr.start_level) {
+        tr.new_level = Number(tr.start_level || 0) + 1;
+      } else if (!newJp) {
+        tr.new_level = tr.start_level;
+      }
+      saveState();
+      render();
+    }
+  });
+
+  loadState();
+  render();
+})();
+</script>
+</body>
+</html>

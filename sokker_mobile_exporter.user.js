@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Sokker Mobile JSON Exporter (iOS & Android)
 // @namespace    https://sokker.org/
-// @version      1.1.0
-// @description  Exports Sokker squad (first team + juniors), player stats, training history and head coach skills to JSON for Sokker Mobile PWA.
+// @version      1.2.0
+// @description  Exports Sokker squad (own team or any team page you are on), training reports and head coach skills to JSON for Sokker Mobile PWA.
 // @author       Sokker Analyzer
 // @match        https://sokker.org/*
 // @match        https://*.sokker.org/*
@@ -14,364 +14,480 @@
   "use strict";
 
   const BTN_ID = "sokker-mobile-export-btn";
+  let busy = false;
 
-  const SKILL_NAME_TO_CODE = {
-    // Polish
-    "szybkość": "Sz",
-    "szybkosc": "Sz",
-    "kondycja": "Kon",
-    "technika": "Tech",
-    "rozgrywanie": "Roz",
-    "podania": "Pod",
-    "obrona": "Obr",
-    "strzały": "Str",
-    "strzaly": "Str",
-    "bramkarz": "Br",
-    "bramkarstwo": "Br",
-    // English
-    "pace": "Sz",
-    "stamina": "Kon",
-    "technique": "Tech",
-    "playmaking": "Roz",
-    "passing": "Pod",
-    "defending": "Obr",
-    "striker": "Str",
-    "keeper": "Br"
-  };
+  // ID Twojej drużyny (Legia Gołdap). Używane na stronach, które nie są stroną drużyny
+  // (API nie przyjmuje filter[team]=my). Zmień, jeśli zmienisz drużynę.
+  const OWN_TEAM_ID = "98258";
 
-  const SKILL_KEY_TO_CODE = {
+  // Lista /api/player?filter[team]=… zwraca tylko pierwsze 20 zawodników i nie da się jej
+  // stronicować. Dlatego do listy z API dokładamy: zawodników widocznych jako linki na
+  // otwartej stronie, zawodników zapamiętanych z poprzednich eksportów oraz tę listę
+  // startową (ID z wersji PC). Każdy ID jest sprawdzany w API, a zawodnicy, którzy nie są
+  // już w drużynie (sprzedani), są pomijani.
+  const SEED_PLAYER_IDS = [
+    40344749, 40416469, 40396447, 38516577, 40345020, 40363941, 38585091,
+    40371689, 39685410, 38888275, 39140505, 40416608, 39657995, 40351953,
+    40425809, 40350995, 40296007, 39317007, 38760340, 39922381, 38510324,
+    40357304, 39142665, 38423564, 38123266, 39629653, 38863542
+  ];
+
+  const COACH_STORAGE_KEY = "sokker_coach_history_v1";
+  const KNOWN_IDS_KEY = "sokker_known_player_ids_v1";
+
+  const SKILL_MAP = {
     pace: "Sz",
+    speed: "Sz",
     stamina: "Kon",
-    technique: "Tech",
+    keeper: "Br",
+    goalkeeping: "Br",
     playmaking: "Roz",
     passing: "Pod",
     defending: "Obr",
+    defender: "Obr",
+    technique: "Tech",
     striker: "Str",
-    keeper: "Br"
+    scoring: "Str"
   };
 
-  function mapSkillToCode(raw) {
-    if (!raw) return "Sz";
-    const s = String(raw).trim();
-    if (["Sz", "Kon", "Tech", "Roz", "Pod", "Obr", "Str", "Br"].includes(s)) return s;
-    if (SKILL_KEY_TO_CODE[s]) return SKILL_KEY_TO_CODE[s];
-    const low = s.toLowerCase();
-    for (const [k, v] of Object.entries(SKILL_NAME_TO_CODE)) {
-      if (low.includes(k)) return v;
+  const POLISH_COACH_SKILL_MAP = [
+    { token: "kondycyjn", skill: "Kon" },
+    { token: "bramkarz", skill: "Br" },
+    { token: "szybkościo", skill: "Sz" },
+    { token: "obrońc", skill: "Obr" },
+    { token: "technik", skill: "Tech" },
+    { token: "rozgrywan", skill: "Roz" },
+    { token: "podań", skill: "Pod" },
+    { token: "strzałów", skill: "Str" }
+  ];
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  function lsGet(key, fallback) {
+    try {
+      const v = localStorage.getItem(key);
+      return v ? JSON.parse(v) : fallback;
+    } catch (_) {
+      return fallback;
     }
-    return "Sz";
   }
 
-  function detectTeamIdFromPage() {
-    // 1. Szukanie w URL / query / hash
-    const urlStr = window.location.href || "";
-    const mUrl = urlStr.match(/(?:team|club|id)[=/](\d{2,8})/i);
-    if (mUrl) return mUrl[1];
-
-    // 2. Szukanie w tekście strony (np. "ID DRUŻYNY: 140462" lub "Team ID: 140462")
-    const bodyText = (document.body && (document.body.innerText || document.body.textContent)) || "";
-    const mText = bodyText.match(/(?:ID\s*DRU[ŻZ]YNY|TEAM\s*ID|DRU[ŻZ]YNA\s*ID)\s*[:#]?\s*(\d{2,8})/i);
-    if (mText) return mText[1];
-
-    // 3. Szukanie w linkach / atrybutach na stronie
-    const links = Array.from(document.querySelectorAll("a[href], [data-team-id], [teamid]"));
-    for (const el of links) {
-      const attrId = el.getAttribute("data-team-id") || el.getAttribute("teamid");
-      if (attrId && /^\d{2,8}$/.test(attrId.trim())) return attrId.trim();
-      const href = el.getAttribute("href") || "";
-      const mh = href.match(/\/team\/(\d{2,8})/i);
-      if (mh) return mh[1];
-    }
-
-    return null;
+  function lsSet(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (_) {}
   }
 
-  async function tryFetchJson(url) {
-    const res = await fetch(url, {
-      method: "GET",
-      credentials: "include",
-      headers: {
-        Accept: "application/json, text/plain, */*",
-        "X-Requested-With": "XMLHttpRequest"
-      }
-    });
+  // ID drużyny z adresu strony, np. https://sokker.org/pl/app/team/140462/
+  // Liczone przy kliknięciu (sokker.org to SPA, adres zmienia się bez przeładowania).
+  function detectTeamId() {
+    const m = location.pathname.match(/\/team\/(\d+)/);
+    return m ? m[1] : null;
+  }
+
+  function buttonLabel() {
+    const id = detectTeamId();
+    return id ? `📥 Export JSON (drużyna ${id})` : "📥 Export JSON (moja drużyna)";
+  }
+
+  // Rzuca błędy z prawdziwą przyczyną (kod HTTP), zamiast je połykać.
+  async function fetchJson(url) {
+    let res;
+    try {
+      res = await fetch(url, {
+        method: "GET",
+        credentials: "include",
+        headers: { Accept: "application/json, text/plain, */*" }
+      });
+    } catch (e) {
+      const err = new Error(`Błąd sieci (${url}): ${e && e.message ? e.message : e}`);
+      err.status = 0;
+      throw err;
+    }
+    if (res.status === 401) {
+      const err = new Error("Brak dostępu (HTTP 401). Zaloguj się ponownie na sokker.org.");
+      err.status = 401;
+      throw err;
+    }
     if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+      const err = new Error(`HTTP ${res.status} dla ${url}`);
+      err.status = res.status;
+      throw err;
     }
-    const contentType = (res.headers.get("content-type") || "").toLowerCase();
-    const txt = await res.text();
-    if (!txt || !txt.trim()) {
-      throw new Error("Empty response");
+    try {
+      return await res.json();
+    } catch (e) {
+      const err = new Error(`Odpowiedź nie jest JSON-em (${url}). Możliwe, że sesja wygasła.`);
+      err.status = -1;
+      throw err;
     }
-    const trimmed = txt.trim();
-    if (trimmed.startsWith("<") && !contentType.includes("json")) {
-      throw new Error("HTML instead of JSON");
-    }
-    return JSON.parse(trimmed);
   }
 
   function extractPlayersList(raw) {
-    if (!raw) return [];
     if (Array.isArray(raw)) return raw;
-    if (Array.isArray(raw.players)) return raw.players;
-    if (Array.isArray(raw.data)) return raw.data;
-    if (Array.isArray(raw.items)) return raw.items;
-    if (raw.team && Array.isArray(raw.team.players)) return raw.team.players;
-    if (raw.result && Array.isArray(raw.result.players)) return raw.result.players;
+    if (raw && Array.isArray(raw.players)) return raw.players;
+    if (raw && Array.isArray(raw.data)) return raw.data;
     return [];
   }
 
-  function getPlayerId(p) {
-    if (!p || typeof p !== "object") return null;
-    return p.id || p.sokker_id || p.playerId || p.player_id || (p.info && p.info.id) || null;
+  function playerId(p) {
+    return p && (p.id || p.sokker_id || p.playerId);
   }
 
-  function normalizeTrainingEntry(t, playerAge) {
-    const dateStr = String(
-      t.training_date || t.date || t.day || t.createdAt || new Date().toISOString().slice(0, 10)
-    ).slice(0, 10);
+  // ---------- treningi (logika z wersji PC: /api/training/{id}/report) ----------
 
-    const mainCode = mapSkillToCode(t.main_skill || t.skill || t.type || t.trainingType);
-    const startLvl = Number(t.start_level ?? t.oldLevel ?? t.levelBefore ?? t.level ?? 0);
-    const newLvl = Number(t.new_level ?? t.newLevel ?? t.levelAfter ?? startLvl);
-    const jumped = Boolean(t.jumped ?? (newLvl > startLvl));
-
-    let efe = 0.96;
-    if (typeof t.efe === "number") {
-      efe = t.efe > 1.5 ? Number((t.efe / 100).toFixed(4)) : t.efe;
-    } else if (typeof t.efficiency === "number") {
-      efe = t.efficiency > 1.5 ? Number((t.efficiency / 100).toFixed(4)) : t.efficiency;
-    } else if (typeof t.intensity === "number") {
-      efe = t.intensity > 1.5 ? Number((t.intensity / 100).toFixed(4)) : t.intensity;
-    }
-
-    const rawType = String(t.raw_type || t.trainingType || t.type || "advanced").toLowerCase();
-    const isAdvanced = t.is_advanced !== undefined
-      ? Boolean(t.is_advanced)
-      : !rawType.includes("general") && !rawType.includes("ogól");
-
-    return {
-      training_date: dateStr,
-      main_skill: mainCode,
-      start_level: startLvl,
-      new_level: newLvl,
-      jumped: jumped,
-      efe: efe,
-      raw_intensity: Math.round(efe * 100),
-      age: Number(t.age ?? playerAge ?? 17),
-      is_advanced: isAdvanced,
-      raw_type: rawType,
-      side_jumps: (t.side_jumps && typeof t.side_jumps === "object") ? t.side_jumps : {}
-    };
+  function mapSkill(rawSkill) {
+    if (!rawSkill) return "Sz";
+    const key = String(rawSkill).trim().toLowerCase();
+    return SKILL_MAP[key] || "Sz";
   }
 
-  function extractCoach(staffRaw) {
-    const list = Array.isArray(staffRaw)
-      ? staffRaw
-      : (staffRaw && (staffRaw.trainers || staffRaw.coaches || staffRaw.staff || staffRaw.data)) || [];
-    if (!Array.isArray(list) || !list.length) return null;
+  function detectAdvancedTraining(rep) {
+    if (!rep || typeof rep !== "object") return false;
+    if (typeof rep.advanced === "boolean") return rep.advanced;
+    if (typeof rep.isAdvanced === "boolean") return rep.isAdvanced;
+    const typeName = rep.type && typeof rep.type.name === "string" ? rep.type.name.toLowerCase() : "";
+    return typeName.includes("advanced") || typeName.includes("zaawans");
+  }
 
-    const head = list.find((c) => {
-      const role = String(c.role || c.job || c.assignment || c.type || "").toLowerCase();
-      return role.includes("head") || role.includes("główn") || role === "1" || role === "main";
-    }) || list[0];
+  function parseIntensityEfe(rawIntensity) {
+    if (rawIntensity === undefined || rawIntensity === null || rawIntensity === "") return null;
+    const num = Number(String(rawIntensity).replace("%", "").trim());
+    if (Number.isNaN(num) || num < 0) return null;
+    return num > 2 ? Number((num / 100).toFixed(4)) : Number(num.toFixed(4));
+  }
 
-    const sk = head.skills || head;
-    return {
-      trainer_id: head.id || head.trainer_id || null,
-      trainer_name: (head.name && head.name.full) || head.fullName || head.name || "Head Coach",
-      skills: {
-        Sz: Number(sk.pace ?? sk.Sz ?? 0),
-        Kon: Number(sk.stamina ?? sk.Kon ?? 0),
-        Tech: Number(sk.technique ?? sk.Tech ?? 0),
-        Roz: Number(sk.playmaking ?? sk.Roz ?? 0),
-        Pod: Number(sk.passing ?? sk.Pod ?? 0),
-        Obr: Number(sk.defending ?? sk.Obr ?? 0),
-        Str: Number(sk.striker ?? sk.Str ?? 0),
-        Br: Number(sk.keeper ?? sk.Br ?? 0)
+  function buildTrainingEntry(rep, fallbackAge, coachSkills) {
+    const safeRep = rep && typeof rep === "object" ? rep : {};
+    const day = safeRep.day && typeof safeRep.day === "object" ? safeRep.day : {};
+    const dateObj = day.date && typeof day.date === "object" ? day.date : {};
+    const trainingDate = typeof dateObj.value === "string" ? dateObj.value : "";
+
+    const rawTypeName = safeRep.type && typeof safeRep.type.name === "string" ? safeRep.type.name.trim() : "";
+    const typeName = rawTypeName.toLowerCase();
+    const mainSkill = mapSkill(typeName);
+
+    const skills = safeRep.skills && typeof safeRep.skills === "object" ? safeRep.skills : {};
+    const changes = safeRep.skillsChange && typeof safeRep.skillsChange === "object" ? safeRep.skillsChange : {};
+
+    const apiKey =
+      Object.keys(SKILL_MAP).find(
+        (k) => SKILL_MAP[k] === mainSkill && skills[k] !== undefined && skills[k] !== null
+      ) || typeName;
+
+    const rawCurrent =
+      apiKey && skills[apiKey] !== undefined && skills[apiKey] !== null ? Number(skills[apiKey]) : 1;
+    const mainDelta =
+      apiKey && changes[apiKey] !== undefined && changes[apiKey] !== null ? Number(changes[apiKey]) : 0;
+
+    const jumped = !Number.isNaN(mainDelta) && mainDelta > 0;
+    const safeCurrent = Number.isNaN(rawCurrent) ? 1 : rawCurrent;
+    const startLevel = jumped ? Math.max(0, safeCurrent - mainDelta) : safeCurrent;
+    const newLevel = jumped ? safeCurrent : startLevel;
+
+    const sideJumps = {};
+    Object.keys(SKILL_MAP).forEach((engKey) => {
+      const plShort = SKILL_MAP[engKey];
+      if (plShort === mainSkill) return;
+      const chVal = changes[engKey] !== undefined && changes[engKey] !== null ? Number(changes[engKey]) : 0;
+      if (!Number.isNaN(chVal) && chVal > 0) {
+        sideJumps[plShort] = (sideJumps[plShort] || 0) + chVal;
       }
+    });
+
+    const rawAge = safeRep.age !== undefined && safeRep.age !== null ? safeRep.age : fallbackAge;
+    const parsedAge = Number(rawAge);
+    const age = Number.isNaN(parsedAge) ? 17 : parsedAge;
+    const isAdvanced = detectAdvancedTraining(safeRep);
+
+    const parsedEfe = parseIntensityEfe(safeRep.intensity);
+    const efeVerified = parsedEfe !== null;
+    const efeVal = efeVerified ? parsedEfe : 0.96;
+
+    const coachSkillLevel =
+      coachSkills && typeof coachSkills === "object" && coachSkills[mainSkill] !== undefined
+        ? Number(coachSkills[mainSkill])
+        : null;
+
+    return {
+      training_date: trainingDate,
+      age,
+      main_skill: mainSkill,
+      start_level: startLevel,
+      efe: efeVal,
+      efe_verified: efeVerified,
+      raw_intensity: safeRep.intensity ?? null,
+      jumped,
+      new_level: newLevel,
+      side_jumps: sideJumps,
+      is_partial_general: false,
+      is_advanced: isAdvanced,
+      coach_skill_level: coachSkillLevel,
+      raw_type: rawTypeName || null,
+      skills_snapshot: skills,
+      skills_change_raw: changes
     };
   }
 
-  function scrapeSquadFromDom() {
-    const results = [];
-    const seenIds = new Set();
+  // ---------- trener (logika z wersji PC: scraping strony /training) ----------
 
-    // Szukamy linków do zawodników lub wierszy z zawodnikami
-    const candidateLinks = Array.from(document.querySelectorAll('a[href*="/player/"], a[href*="player="], a[href*="/junior/"]'));
-    for (const a of candidateLinks) {
-      const href = a.getAttribute("href") || "";
-      const mId = href.match(/(?:player|junior)[=/](\d{2,9})/i);
-      if (!mId) continue;
-      const pid = Number(mId[1]);
-      if (!pid || seenIds.has(pid)) continue;
-
-      const row = a.closest("tr, .player-row, .list-item, li, .card, div");
-      const rowText = row ? (row.innerText || "").replace(/\s+/g, " ").trim() : "";
-      const linkText = (a.innerText || "").replace(/\s+/g, " ").trim();
-      const name = linkText || `Player ${pid}`;
-
-      const ageMatch = rowText.match(/\b(1[5-9]|2\d|3\d|4\d)\b/);
-      const age = ageMatch ? Number(ageMatch[1]) : 18;
-
-      seenIds.add(pid);
-      results.push({
-        id: pid,
-        name: name,
-        age: age,
-        rawRowText: rowText
-      });
-    }
-
-    return results;
-  }
-
-  async function buildExportPayload(statusCb) {
-    const teamId = detectTeamIdFromPage();
-    statusCb(teamId ? `Pobieranie kadry (ID ${teamId})...` : "Pobieranie kadry...");
-
-    const squadEndpoints = [
-      "/api/player?filter[team]=my&limit=100",
-      "/api/player?limit=100",
-      "/api/players",
-      "/api/team/players",
-      "/api/current-user",
-      "/api/user",
-      "/api/me"
-    ];
-    if (teamId) {
-      squadEndpoints.unshift(`/api/team/${teamId}/players`);
-      squadEndpoints.unshift(`/api/player?filter[team]=${teamId}&limit=100`);
-      squadEndpoints.unshift(`/api/team/${teamId}`);
-    }
-
-    let rawPlayers = [];
-    const errorsLog = [];
-
-    for (const ep of squadEndpoints) {
-      try {
-        const data = await tryFetchJson(ep);
-        let list = extractPlayersList(data);
-        if (!list.length && data && data.user && data.user.teamId) {
-          const tid = data.user.teamId;
-          for (const subEp of [`/api/player?filter[team]=${tid}&limit=100`, `/api/team/${tid}/players`]) {
-            try {
-              const subData = await tryFetchJson(subEp);
-              list = extractPlayersList(subData);
-              if (list.length) break;
-            } catch (_) {}
-          }
-        }
-        if (list.length > 0) {
-          rawPlayers = list;
+  function parseCoachSkillsFromHtml(htmlText) {
+    const doc = new DOMParser().parseFromString(htmlText, "text/html");
+    const skills = {};
+    doc.querySelectorAll("table.table-skills td").forEach((td) => {
+      const numEl = td.querySelector(".skillNameNumber");
+      if (!numEl) return;
+      const match = (numEl.textContent || "").match(/\d+/);
+      if (!match) return;
+      const lvl = Number(match[0]);
+      if (Number.isNaN(lvl)) return;
+      const cellText = (td.textContent || "").toLowerCase();
+      for (const item of POLISH_COACH_SKILL_MAP) {
+        if (cellText.includes(item.token)) {
+          skills[item.skill] = lvl;
           break;
         }
-      } catch (e) {
-        errorsLog.push(`${ep}: ${e.message}`);
+      }
+    });
+    return skills;
+  }
+
+  async function fetchMainCoachData() {
+    try {
+      const trRes = await fetch("/training", { credentials: "include" });
+      if (!trRes.ok) return null;
+      const trDoc = new DOMParser().parseFromString(await trRes.text(), "text/html");
+      const coachLink = trDoc.querySelector('a[href*="trainer/trainerID/"]');
+      if (!coachLink) return null;
+
+      const href = coachLink.getAttribute("href") || "";
+      const idMatch = href.match(/trainerID\/(\d+)/);
+      const trainerId = idMatch ? Number(idMatch[1]) : null;
+      const trainerName = (coachLink.textContent || "").trim() || null;
+      const fullUrl = href.startsWith("http") ? href : `${location.origin}/${href.replace(/^\/+/, "")}`;
+
+      const coachRes = await fetch(fullUrl, { credentials: "include" });
+      if (!coachRes.ok) return null;
+      const skills = parseCoachSkillsFromHtml(await coachRes.text());
+      return { trainer_id: trainerId, trainer_name: trainerName, fetched_at: new Date().toISOString(), skills };
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function diffCoachSkills(prev, next) {
+    const a0 = prev || {};
+    const b0 = next || {};
+    const keys = Array.from(new Set([...Object.keys(a0), ...Object.keys(b0)]));
+    const changes = {};
+    for (const k of keys) {
+      const a = a0[k] ?? null;
+      const b = b0[k] ?? null;
+      if (a !== b) changes[k] = { from: a, to: b };
+    }
+    return changes;
+  }
+
+  function recordCoachSnapshotAndHistory(mainCoach) {
+    const store = lsGet(COACH_STORAGE_KEY, { entries: [] });
+    if (!Array.isArray(store.entries)) store.entries = [];
+    if (!mainCoach || !mainCoach.skills || Object.keys(mainCoach.skills).length === 0) {
+      return { current: mainCoach, changed: false, history: store.entries };
+    }
+    const last = store.entries.length ? store.entries[store.entries.length - 1] : null;
+    let changed = false;
+    let changes = {};
+    if (!last) {
+      changed = true;
+      store.entries.push({
+        recorded_at: mainCoach.fetched_at,
+        reason: "initial_snapshot",
+        trainer_id: mainCoach.trainer_id,
+        trainer_name: mainCoach.trainer_name,
+        skills: mainCoach.skills,
+        changes: {}
+      });
+    } else {
+      const skillDiff = diffCoachSkills(last.skills, mainCoach.skills);
+      const trainerChanged = last.trainer_id !== mainCoach.trainer_id;
+      if (Object.keys(skillDiff).length > 0 || trainerChanged) {
+        changed = true;
+        changes = skillDiff;
+        store.entries.push({
+          recorded_at: mainCoach.fetched_at,
+          reason: trainerChanged ? "trainer_changed" : "skills_changed",
+          trainer_id: mainCoach.trainer_id,
+          trainer_name: mainCoach.trainer_name,
+          skills: mainCoach.skills,
+          changes: skillDiff
+        });
       }
     }
+    if (changed) lsSet(COACH_STORAGE_KEY, store);
+    return {
+      current: { ...mainCoach, changed_since_last_export: changed, changes_since_last_export: changes },
+      changed,
+      history: store.entries
+    };
+  }
 
-    // Fallback: jeśli API zwróciło HTML lub inny format, spróbuj odczytać widoczną kadrę ze strony (DOM)
-    if (!rawPlayers.length) {
-      statusCb("Odczyt kadry ze strony...");
-      rawPlayers = scrapeSquadFromDom();
+  // ---------- lista zawodników ----------
+
+  // ID zawodników widoczne jako linki na otwartej stronie (np. na stronie Skład).
+  function collectDomPlayerIds() {
+    const ids = new Set();
+    document.querySelectorAll("a[href]").forEach((a) => {
+      const m = (a.getAttribute("href") || "").match(/player\/(?:PID\/|playerID\/)?(\d{5,})/i);
+      if (m) ids.add(Number(m[1]));
+    });
+    return Array.from(ids);
+  }
+
+  async function buildExportPayload(statusCb, pageTeamId) {
+    const warnings = [];
+    const team = String(pageTeamId || OWN_TEAM_ID);
+    const isOwnTeam = team === String(OWN_TEAM_ID);
+
+    statusCb(`Pobieranie kadry (${isOwnTeam ? "moja drużyna" : "drużyna " + team})...`);
+    const first = await fetchJson(`/api/player?filter[team]=${team}&limit=100`);
+    const apiPlayers = extractPlayersList(first);
+    const total = first && typeof first.total === "number" ? first.total : null;
+
+    const fromApi = new Map();
+    for (const p of apiPlayers) {
+      const id = Number(playerId(p));
+      if (id) fromApi.set(id, p);
     }
 
-    if (!rawPlayers.length) {
-      const hint = errorsLog.length ? `\nSzczegóły: ${errorsLog.slice(0, 3).join(" | ")}` : "";
+    // Kandydaci: API (20) + linki ze strony + zapamiętani + lista startowa (tylko własna drużyna).
+    const known = lsGet(KNOWN_IDS_KEY, {});
+    const candidates = [];
+    const seen = new Set();
+    const addCandidate = (raw) => {
+      const id = Number(raw);
+      if (id > 0 && !seen.has(id)) {
+        seen.add(id);
+        candidates.push(id);
+      }
+    };
+    Array.from(fromApi.keys()).forEach(addCandidate);
+    collectDomPlayerIds().forEach(addCandidate);
+    (Array.isArray(known[team]) ? known[team] : []).forEach(addCandidate);
+    if (isOwnTeam) SEED_PLAYER_IDS.forEach(addCandidate);
+
+    const squad = [];
+    let checked = 0;
+    for (const id of candidates) {
+      let base = fromApi.get(id);
+      if (!base) {
+        checked++;
+        statusCb(`Sprawdzanie zawodnika ${id}...`);
+        try {
+          base = await fetchJson(`/api/player/${id}`);
+        } catch (e) {
+          if (e.status === 401) throw e;
+          continue; // zawodnik nie istnieje albo brak dostępu
+        }
+        await sleep(120);
+      }
+      const info = base && base.info;
+      const tid = info && info.team && info.team.id;
+      if (!info || String(tid) !== team) continue; // sprzedany albo z innej drużyny
+      squad.push({ id, base });
+    }
+
+    if (!squad.length) {
       throw new Error(
-        "Nie udało się pobrać listy zawodników. Wejdź na stronę swojego składu na sokker.org i upewnij się, że jesteś zalogowany." + hint
+        isOwnTeam
+          ? "Lista zawodników jest pusta. Sprawdź, czy jesteś zalogowany na sokker.org."
+          : `Lista zawodników drużyny ${team} jest pusta (brak zawodników lub brak dostępu).`
       );
     }
 
-    let coach = null;
-    const coachEndpoints = ["/api/trainer", "/api/trainers", "/api/team/trainers"];
-    if (teamId) {
-      coachEndpoints.unshift(`/api/team/${teamId}/trainers`);
+    known[team] = squad.map((s) => s.id);
+    lsSet(KNOWN_IDS_KEY, known);
+
+    if (total !== null && squad.length < total) {
+      warnings.push(
+        `Znaleziono ${squad.length} z ${total} zawodników. Otwórz stronę Skład (z pełną listą zawodników) i wyeksportuj ponownie.`
+      );
     }
-    for (const ep of coachEndpoints) {
-      try {
-        const st = await tryFetchJson(ep);
-        coach = extractCoach(st);
-        if (coach) break;
-      } catch (_) {}
+
+    // Trener tylko dla własnej drużyny.
+    let coachBundle = { current: null, history: [] };
+    if (isOwnTeam) {
+      statusCb("Pobieranie danych trenera głównego...");
+      const rawCoach = await fetchMainCoachData();
+      coachBundle = recordCoachSnapshotAndHistory(rawCoach);
+      if (!rawCoach || !rawCoach.skills || !Object.keys(rawCoach.skills).length) {
+        warnings.push("Nie udało się odczytać skilli trenera (strona /training).");
+      }
     }
+    const coachSkills =
+      coachBundle.current && coachBundle.current.skills ? coachBundle.current.skills : null;
 
     const players = [];
-    for (let i = 0; i < rawPlayers.length; i++) {
-      const base = rawPlayers[i];
-      const pid = getPlayerId(base);
-      if (!pid) continue;
+    let reportErrors = 0;
+    let firstReportError = "";
+    let reportsBlocked = false;
 
-      statusCb(`Zawodnik ${i + 1}/${rawPlayers.length} (ID ${pid})...`);
+    for (let i = 0; i < squad.length; i++) {
+      const { id: pid, base } = squad[i];
+      const info = base.info;
+      statusCb(`Zawodnik ${i + 1}/${squad.length} (ID ${pid})...`);
 
-      let detail = base;
-      try {
-        const d = await tryFetchJson(`/api/player/${pid}`);
-        if (d && typeof d === "object") detail = d.player || d.data || d;
-      } catch (_) {}
+      const nm = info.name && typeof info.name === "object" ? info.name : {};
+      const fullName = nm.full || [nm.name, nm.surname].filter(Boolean).join(" ") || `Zawodnik ${pid}`;
+      const ageRaw = (info.characteristics && info.characteristics.age) ?? info.age;
+      const age = ageRaw !== undefined && ageRaw !== null && !Number.isNaN(Number(ageRaw)) ? Number(ageRaw) : 17;
 
-      const info = detail.info || detail;
-      const age = (info.characteristics && info.characteristics.age) ?? info.age ?? base.age ?? 18;
-      const fullName =
-        (info.name && info.name.full) ||
-        [info.name, info.surname].filter(Boolean).join(" ") ||
-        base.name ||
-        `Player ${pid}`;
-
-      let rawTrainings = Array.isArray(detail.trainings) ? detail.trainings : [];
-      if (!rawTrainings.length) {
-        for (const tep of [`/api/player/${pid}/training`, `/api/training/player/${pid}`]) {
-          try {
-            const trRes = await tryFetchJson(tep);
-            const arr = Array.isArray(trRes) ? trRes : (trRes && (trRes.trainings || trRes.data)) || [];
-            if (arr.length) {
-              rawTrainings = arr;
-              break;
-            }
-          } catch (_) {}
+      let trainings = [];
+      if (!reportsBlocked) {
+        try {
+          const rData = await fetchJson(`/api/training/${pid}/report`);
+          const reports = Array.isArray(rData && rData.reports) ? rData.reports : [];
+          trainings = reports.map((rep) => buildTrainingEntry(rep, age, coachSkills));
+        } catch (e) {
+          if (e.status === 401) throw e;
+          reportErrors++;
+          if (!firstReportError) firstReportError = e.message;
+          // Cudzą drużynę sprawdzamy na pierwszym zawodniku; jeśli nie ma dostępu, nie spamujemy serwera.
+          if (!isOwnTeam) reportsBlocked = true;
         }
+        await sleep(150);
       }
 
-      const trainings = rawTrainings.map((t) => normalizeTrainingEntry(t, age));
-
       players.push({
-        sokker_id: Number(pid),
         name: fullName,
-        age: Number(age),
-        team_id: teamId ? Number(teamId) : null,
-        player_info: {
-          name: { full: fullName },
-          characteristics: info.characteristics || { age: Number(age) },
-          country: info.country || {},
-          formation: info.formation || {},
-          value: info.value || {},
-          wage: info.wage || {},
-          stats: info.stats || {},
-          injury: info.injury || {},
-          skills: info.skills || base.skills || {},
-          skillsChange: info.skillsChange || base.skillsChange || {}
-        },
+        notes: `Sokker ID: ${pid}`,
+        sokker_id: pid,
+        age: age,
+        player_info: info,
         trainings: trainings
       });
     }
 
-    if (!players.length) {
-      throw new Error("Znaleziono wpisy, ale nie udało się odczytać ID żadnego zawodnika.");
+    if (reportErrors > 0 || reportsBlocked) {
+      warnings.push(
+        `Historia treningów: nie pobrano dla ${reportsBlocked ? "żadnego zawodnika" : reportErrors + " zawodników"} (${firstReportError}).`
+      );
     }
 
     return {
-      exported_at: new Date().toISOString(),
-      source: "sokker-mobile-userscript",
-      team_id: teamId ? Number(teamId) : null,
-      coach: coach,
-      players: players
+      payload: {
+        exported_at: new Date().toISOString(),
+        source: "sokker-mobile-userscript",
+        coach: coachBundle.current,
+        coach_history: coachBundle.history,
+        players: players
+      },
+      warnings: warnings
     };
   }
 
-  function downloadJson(payload) {
+  function downloadJson(payload, teamLabel) {
     const count = payload.players.length;
-    const filename = `sokker_mobile_${count}.json`;
+    const filename = `sokker_mobile_${teamLabel}_${count}.json`;
     const jsonStr = JSON.stringify(payload, null, 2);
     const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -387,12 +503,15 @@
   }
 
   function injectButton() {
-    if (document.getElementById(BTN_ID)) return;
-    if (!document.body) return;
+    const existing = document.getElementById(BTN_ID);
+    if (existing) {
+      if (!busy) existing.textContent = buttonLabel();
+      return;
+    }
     const btn = document.createElement("button");
     btn.id = BTN_ID;
     btn.type = "button";
-    btn.textContent = "📥 Export JSON (Mobile)";
+    btn.textContent = buttonLabel();
     Object.assign(btn.style, {
       position: "fixed",
       right: "12px",
@@ -411,22 +530,27 @@
     });
 
     btn.addEventListener("click", async () => {
-      if (btn.disabled) return;
+      if (busy) return;
+      busy = true;
       btn.disabled = true;
-      const orig = btn.textContent;
+      const teamId = detectTeamId();
       try {
-        const payload = await buildExportPayload((msg) => {
+        const { payload, warnings } = await buildExportPayload((msg) => {
           btn.textContent = msg;
-        });
-        downloadJson(payload);
+        }, teamId);
+        downloadJson(payload, teamId || OWN_TEAM_ID);
         btn.textContent = `✅ Zapisano (${payload.players.length})`;
+        if (warnings.length) {
+          setTimeout(() => alert("Sokker Exporter – uwagi:\n\n" + warnings.join("\n")), 300);
+        }
       } catch (err) {
         alert("Sokker Exporter Error:\n" + (err && err.message ? err.message : String(err)));
         btn.textContent = "❌ Błąd eksportu";
       } finally {
         setTimeout(() => {
-          btn.textContent = orig;
+          busy = false;
           btn.disabled = false;
+          btn.textContent = buttonLabel();
         }, 3000);
       }
     });
